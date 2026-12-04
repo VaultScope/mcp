@@ -1,0 +1,12 @@
+services:
+  mcp:
+    environment:
+      VAULTSCOPE_API_URL: ${VAULTSCOPE_API_URL:-http://vaultscope-api:3000/api}
+      VAULTSCOPE_PUBLIC_MCP_URL: ${VAULTSCOPE_PUBLIC_MCP_URL:-https://mcp.vaultscope.dev/mcp}
+    networks:
+      - default
+      - vaultscope_vaultscope-internal
+
+networks:
+  vaultscope_vaultscope-internal:
+    external: true
