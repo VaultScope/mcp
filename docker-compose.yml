@@ -1,0 +1,14 @@
+services:
+  mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: vaultscope-mcp:latest
+    container_name: vaultscope-mcp
+    restart: always
+    ports:
+      - "3002:3002"
+    environment:
+      PORT: "3002"
+      VAULTSCOPE_API_URL: ${VAULTSCOPE_API_URL:-http://10.20.10.81:8000/api}
+      VAULTSCOPE_PUBLIC_MCP_URL: ${VAULTSCOPE_PUBLIC_MCP_URL:-https://mcp.vaultscope.dev/mcp}

@@ -1,0 +1,35 @@
+﻿{
+  "name": "@vaultscope/mcp",
+  "version": "1.0.0",
+  "description": "Official VaultScope Streamable HTTP & stdio Model Context Protocol (MCP) server for infrastructure catalog, OCD app compatibility, and container control.",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "vaultscope-mcp": "dist/cli.js"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "stdio": "node dist/cli.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.24.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vaultscope/mcp.git"
+  }
+}
