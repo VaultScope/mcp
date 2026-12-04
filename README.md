@@ -44,3 +44,7 @@ VAULTSCOPE_API_URL=https://api.vaultscope.de/api VAULTSCOPE_TOKEN=<OPTIONAL_JWT>
 | `vaultscope_my_ocd_instances` | Bearer JWT | List your active OCD containers and assigned endpoints. |
 | `vaultscope_manage_ocd_power` | Bearer JWT | Trigger `start`, `stop`, or `restart` on an owned OCD container. |
 | `vaultscope_list_my_domains` | Bearer JWT | List verified `*.vaultscope.dev` subdomains, custom domains, and quota usage. |
+
+## License
+
+Licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)**. See [LICENSE](./LICENSE).
