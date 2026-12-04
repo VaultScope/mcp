@@ -4,19 +4,48 @@ import { VaultScopeApiClient } from './client.js';
 import { createVaultScopeMcpServer } from './server.js';
 
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MiB ceiling on incoming JSON-RPC payloads
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://vaultscope.de',
+  'https://www.vaultscope.de',
+  'https://admin.vaultscope.de',
+];
 
 export interface HttpServerConfig {
   port: number;
   apiUrl: string;
   publicMcpUrl: string;
+  allowedOrigins?: string[];
   client?: VaultScopeApiClient;
 }
 
-function setCorsHeaders(res: ServerResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Accept, Mcp-Session-Id');
-  res.setHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id');
+function resolveAllowedOrigins(configured?: string[]): Set<string> {
+  if (configured && configured.length > 0) {
+    return new Set(configured.map((o) => o.trim()).filter(Boolean));
+  }
+  const rawEnv = process.env.VAULTSCOPE_MCP_ALLOWED_ORIGINS;
+  if (rawEnv && rawEnv.trim()) {
+    return new Set(rawEnv.split(',').map((o) => o.trim()).filter(Boolean));
+  }
+  return new Set(DEFAULT_ALLOWED_ORIGINS);
+}
+
+function setSecurityAndCorsHeaders(
+  req: IncomingMessage,
+  res: ServerResponse,
+  allowedOrigins: Set<string>,
+) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Vary', 'Origin');
+
+  const origin = req.headers.origin;
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Accept, Mcp-Session-Id');
+    res.setHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id');
+  }
 }
 
 function writeJson(res: ServerResponse, status: number, body: unknown) {
@@ -80,92 +109,108 @@ function buildDiscoveryDocument(publicMcpUrl: string) {
 /** Creates the HTTP server exposing VaultScope MCP over Streamable HTTP cleanly. */
 export function createHttpMcpServer(config: HttpServerConfig) {
   const client = config.client ?? new VaultScopeApiClient({ baseUrl: config.apiUrl });
+  const allowedOrigins = resolveAllowedOrigins(config.allowedOrigins);
 
   return createServer(async (req, res) => {
-    setCorsHeaders(res);
+    try {
+      setSecurityAndCorsHeaders(req, res, allowedOrigins);
 
-    if (req.method === 'OPTIONS') {
-      res.statusCode = 204;
-      res.end();
-      return;
-    }
+      if (req.method === 'OPTIONS') {
+        res.statusCode = 204;
+        res.end();
+        return;
+      }
 
-    const reqUrl = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
-    const pathname = reqUrl.pathname;
+      let pathname: string;
+      try {
+        const reqUrl = new URL(req.url || '/', 'http://localhost');
+        pathname = decodeURIComponent(reqUrl.pathname);
+      } catch {
+        writeJson(res, 400, { error: 'Bad request URL' });
+        return;
+      }
 
-    if (pathname === '/health' && req.method === 'GET') {
-      writeJson(res, 200, { status: 'ok', service: 'vaultscope-mcp' });
-      return;
-    }
+      if (pathname === '/health' && req.method === 'GET') {
+        writeJson(res, 200, { status: 'ok', service: 'vaultscope-mcp' });
+        return;
+      }
 
-    if (pathname === '/.well-known/mcp.json' && req.method === 'GET') {
-      writeJson(res, 200, buildDiscoveryDocument(config.publicMcpUrl));
-      return;
-    }
-
-    if (pathname === '/' && req.method === 'GET') {
-      writeJson(res, 200, buildDiscoveryDocument(config.publicMcpUrl));
-      return;
-    }
-
-    if (pathname === '/mcp' || pathname === '/') {
-      if (req.method === 'GET') {
+      if (pathname === '/.well-known/mcp.json' && req.method === 'GET') {
         writeJson(res, 200, buildDiscoveryDocument(config.publicMcpUrl));
         return;
       }
 
-      if (req.method === 'DELETE') {
-        writeJson(res, 200, { ok: true });
+      if (pathname === '/' && req.method === 'GET') {
+        writeJson(res, 200, buildDiscoveryDocument(config.publicMcpUrl));
         return;
       }
 
-      if (req.method === 'POST') {
-        let parsedBody: unknown;
-        try {
-          parsedBody = await readJsonBody(req);
-        } catch (err) {
-          const status = (err as { statusCode?: number }).statusCode === 413 ? 413 : 400;
-          writeJson(res, status, {
-            jsonrpc: '2.0',
-            error: { code: -32700, message: status === 413 ? 'Payload too large' : 'Invalid JSON payload' },
-            id: null,
-          });
+      if (pathname === '/mcp' || pathname === '/') {
+        if (req.method === 'GET') {
+          writeJson(res, 200, buildDiscoveryDocument(config.publicMcpUrl));
           return;
         }
 
-        const bearer = extractBearerToken(req);
-        const mcpServer = createVaultScopeMcpServer({
-          client,
-          getBearerToken: () => bearer,
-        });
-        const transport = new StreamableHTTPServerTransport({
-          sessionIdGenerator: undefined,
-          enableJsonResponse: true,
-        });
+        if (req.method === 'DELETE') {
+          res.setHeader('Cache-Control', 'no-store');
+          writeJson(res, 200, { ok: true });
+          return;
+        }
 
-        res.on('close', () => {
-          void transport.close();
-          void mcpServer.close();
-        });
-
-        try {
-          await mcpServer.connect(transport);
-          await transport.handleRequest(req, res, parsedBody);
-        } catch (err) {
-          if (!res.headersSent) {
-            const msg = err instanceof Error ? err.message : 'Internal MCP error';
-            writeJson(res, 500, {
+        if (req.method === 'POST') {
+          res.setHeader('Cache-Control', 'no-store');
+          let parsedBody: unknown;
+          try {
+            parsedBody = await readJsonBody(req);
+          } catch (err) {
+            const status = (err as { statusCode?: number }).statusCode === 413 ? 413 : 400;
+            writeJson(res, status, {
               jsonrpc: '2.0',
-              error: { code: -32603, message: msg },
+              error: { code: -32700, message: status === 413 ? 'Payload too large' : 'Invalid JSON payload' },
               id: null,
             });
+            return;
           }
+
+          const bearer = extractBearerToken(req);
+          const mcpServer = createVaultScopeMcpServer({
+            client,
+            getBearerToken: () => bearer,
+          });
+          const transport = new StreamableHTTPServerTransport({
+            sessionIdGenerator: undefined,
+            enableJsonResponse: true,
+          });
+
+          res.on('close', () => {
+            void transport.close();
+            void mcpServer.close();
+          });
+
+          try {
+            await mcpServer.connect(transport);
+            await transport.handleRequest(req, res, parsedBody);
+          } catch (err) {
+            console.error('[vaultscope-mcp] Request handling error:', err);
+            if (!res.headersSent) {
+              writeJson(res, 500, {
+                jsonrpc: '2.0',
+                error: { code: -32603, message: 'Internal MCP server error' },
+                id: null,
+              });
+            }
+          }
+          return;
         }
-        return;
+      }
+
+      writeJson(res, 404, { error: 'Not found' });
+    } catch (err) {
+      console.error('[vaultscope-mcp] Unhandled server error:', err);
+      if (!res.headersSent) {
+        writeJson(res, 500, { error: 'Internal server error' });
       }
     }
-
-    writeJson(res, 404, { error: 'Not found' });
   });
 }
 

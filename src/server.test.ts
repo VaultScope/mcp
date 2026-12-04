@@ -232,4 +232,23 @@ describe('VaultScope MCP Streamable HTTP Server', () => {
     expect(lastSeenAuth).toBe('Bearer test.jwt.token');
     expect(lastPowerCall).toBe('/api/storefront/services/11111111-1111-4111-8111-111111111111/restart');
   });
+
+  it('enforces restrictive CORS allowlist, security headers, and safe URL error handling', async () => {
+    const allowedRes = await fetch(`${mcpBaseUrl}/health`, {
+      headers: { Origin: 'https://vaultscope.de' },
+    });
+    expect(allowedRes.status).toBe(200);
+    expect(allowedRes.headers.get('access-control-allow-origin')).toBe('https://vaultscope.de');
+    expect(allowedRes.headers.get('x-frame-options')).toBe('DENY');
+    expect(allowedRes.headers.get('x-content-type-options')).toBe('nosniff');
+
+    const deniedRes = await fetch(`${mcpBaseUrl}/health`, {
+      headers: { Origin: 'https://evil.example' },
+    });
+    expect(deniedRes.status).toBe(200);
+    expect(deniedRes.headers.get('access-control-allow-origin')).toBeNull();
+
+    const badUrlRes = await fetch(`${mcpBaseUrl}/%E0%A4%A`);
+    expect(badUrlRes.status).toBe(400);
+  });
 });

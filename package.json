@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "@vaultscope/mcp",
   "version": "1.0.0",
   "description": "Official VaultScope Streamable HTTP & stdio Model Context Protocol (MCP) server for infrastructure catalog, OCD app compatibility, and container control.",
@@ -16,13 +16,13 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.24.0",
-    "zod": "^3.25.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
     "tsx": "^4.19.0",
     "typescript": "^5.8.0",
-    "vitest": "^3.2.0"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20"
