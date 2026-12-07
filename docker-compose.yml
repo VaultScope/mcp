@@ -12,3 +12,6 @@ services:
       PORT: "3002"
       VAULTSCOPE_API_URL: ${VAULTSCOPE_API_URL:-http://10.20.10.81:8000/api}
       VAULTSCOPE_PUBLIC_MCP_URL: ${VAULTSCOPE_PUBLIC_MCP_URL:-https://mcp.vaultscope.dev/mcp}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+      SENTRY_RELEASE: ${SENTRY_RELEASE:-}

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import './instrument.js';
+import * as Sentry from '@sentry/node';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { VaultScopeApiClient } from './client.js';
 import { createVaultScopeMcpServer } from './server.js';
@@ -15,7 +17,9 @@ async function main() {
   await server.connect(transport);
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
   console.error('[vaultscope-mcp stdio] fatal:', err);
+  Sentry.captureException(err);
+  await Sentry.flush(2000);
   process.exit(1);
 });

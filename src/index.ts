@@ -1,3 +1,5 @@
+import './instrument.js';
+import * as Sentry from '@sentry/node';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { VaultScopeApiClient } from './client.js';
@@ -192,6 +194,7 @@ export function createHttpMcpServer(config: HttpServerConfig) {
             await transport.handleRequest(req, res, parsedBody);
           } catch (err) {
             console.error('[vaultscope-mcp] Request handling error:', err);
+            Sentry.captureException(err);
             if (!res.headersSent) {
               writeJson(res, 500, {
                 jsonrpc: '2.0',
@@ -207,6 +210,7 @@ export function createHttpMcpServer(config: HttpServerConfig) {
       writeJson(res, 404, { error: 'Not found' });
     } catch (err) {
       console.error('[vaultscope-mcp] Unhandled server error:', err);
+      Sentry.captureException(err);
       if (!res.headersSent) {
         writeJson(res, 500, { error: 'Internal server error' });
       }
