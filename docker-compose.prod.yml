@@ -1,8 +1,13 @@
 services:
   mcp:
+    ports:
+      - "${VAULTSCOPE_MCP_BIND_ADDR:-10.20.10.81}:3002:3002"
     environment:
       VAULTSCOPE_API_URL: ${VAULTSCOPE_API_URL:-http://vaultscope-api:3000/api}
       VAULTSCOPE_PUBLIC_MCP_URL: ${VAULTSCOPE_PUBLIC_MCP_URL:-https://mcp.vaultscope.dev/mcp}
+      VAULTSCOPE_MCP_ALLOWED_HOSTS: ${VAULTSCOPE_MCP_ALLOWED_HOSTS:-}
+      # Must equal MCP_GATEWAY_SECRET on the API; enables keys limited to the MCP channel.
+      VAULTSCOPE_MCP_GATEWAY_SECRET: ${VAULTSCOPE_MCP_GATEWAY_SECRET:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}

@@ -43,7 +43,7 @@ Use this configuration in MCP clients supporting remote Streamable HTTP servers:
 ```bash
 npm install
 npm run build
-VAULTSCOPE_API_URL=https://api.vaultscope.de/api VAULTSCOPE_TOKEN=<OPTIONAL_JWT> node dist/cli.js
+VAULTSCOPE_API_URL=https://api.vaultscope.de/api VAULTSCOPE_TOKEN=<OPTIONAL_API_KEY> node dist/cli.js
 ```
 
 ---
@@ -95,7 +95,8 @@ VAULTSCOPE_API_URL=https://api.vaultscope.de/api VAULTSCOPE_TOKEN=<OPTIONAL_JWT>
 | `PORT` | HTTP | `3002` | Listening TCP port (`0.0.0.0:${PORT}`). |
 | `VAULTSCOPE_API_URL` | HTTP / stdio | `http://10.20.10.81:8000/api` (HTTP) / `https://api.vaultscope.de/api` (stdio) | Base URL of the VAMOS `/api` backend (`docker-compose.prod.yml` sets `http://vaultscope-api:3000/api`). |
 | `VAULTSCOPE_PUBLIC_MCP_URL` | HTTP | `https://mcp.vaultscope.dev/mcp` | Advertised public Streamable HTTP URL returned in `/.well-known/mcp.json`. |
-| `VAULTSCOPE_TOKEN` | stdio | _(unset)_ | Optional Storefront JWT for customer-authenticated stdio invocations. |
+| `VAULTSCOPE_TOKEN` | stdio | _(unset)_ | Optional VaultScope API key (`vs_live_...`) for account tools over stdio. The key needs the `api` channel, because stdio calls reach the API directly. |
+| `VAULTSCOPE_MCP_GATEWAY_SECRET` | http | _(unset)_ | Hosted deployment only. Must equal the API's `MCP_GATEWAY_SECRET` (32+ chars) so keys restricted to the `mcp` channel are accepted. |
 
 ---
 

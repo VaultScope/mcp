@@ -84,7 +84,10 @@ const PLATFORM_DOCS: Record<PlatformTopic, Record<string, unknown>> = {
     endpoint: 'https://mcp.vaultscope.dev/mcp',
     discovery: 'https://mcp.vaultscope.dev/.well-known/mcp.json',
     transport: 'Streamable HTTP (JSON-RPC 2.0) & CLI stdio',
-    auth: 'Public catalog/tier/docs tools require no auth. Instance power, service list, and domain tools require a Storefront Bearer JWT (`Authorization: Bearer <token>`).',
+    auth: 'Public catalog/tier/docs tools require no auth. Account tools require a VaultScope API key (`Authorization: Bearer vs_live_...`) created under Dashboard > API keys. Each key carries permissions (e.g. orders:ocd, services:power, tickets:write) and channels (api, mcp); MCP-only keys work only through this hosted server.',
+    permissions: ['account:read', 'services:read', 'services:power', 'services:manage', 'ocd:read', 'ocd:manage', 'orders:ocd', 'orders:create', 'billing:read', 'billing:pay', 'tickets:read', 'tickets:write'],
+    paid_orders: 'Ordering tools never charge a card. Paid orders return a checkout_url the customer opens in a browser; provisioning starts after payment. Free and trial orders provision immediately.',
+    docs: 'https://vaultscope.de/docs/mcp',
   },
   compliance: {
     licensing: 'SPDX-enforced catalog compliance: OSI-permissive/copyleft apps allowed on Managed Cloud with upstream source links; SSPL/BSL/Sustainable-Use restricted apps export cleanly to BYO VPS.',

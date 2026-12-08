@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHttpMcpServer } from './index.js';
@@ -248,7 +248,108 @@ describe('VaultScope MCP Streamable HTTP Server', () => {
     expect(deniedRes.status).toBe(200);
     expect(deniedRes.headers.get('access-control-allow-origin')).toBeNull();
 
+    // Untrusted Origin on /mcp must be rejected with 403 (DNS rebinding protection)
+    const rebindOriginRes = await fetch(`${mcpBaseUrl}/mcp`, {
+      method: 'POST',
+      headers: {
+        Origin: 'https://evil.example',
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    });
+    expect(rebindOriginRes.status).toBe(403);
+
+    // Untrusted Host header must be rejected with 403 (use node:http since Fetch strips Host header)
+    const rebindHostStatus = await new Promise<number>((resolve, reject) => {
+      const target = new URL(mcpBaseUrl);
+      const req = httpRequest(
+        {
+          hostname: target.hostname,
+          port: Number(target.port),
+          path: '/mcp',
+          method: 'GET',
+          headers: { Host: 'evil.example' },
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+    expect(rebindHostStatus).toBe(403);
+
+    // Trusted Origin succeeds on /mcp
+    const trustedOriginRes = await fetch(`${mcpBaseUrl}/mcp`, {
+      method: 'POST',
+      headers: {
+        Origin: 'https://vaultscope.de',
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    });
+    expect(trustedOriginRes.status).toBe(200);
+    expect(trustedOriginRes.headers.get('access-control-allow-origin')).toBe('https://vaultscope.de');
+
+    // Path traversal slug must be rejected before hitting upstream API
+    const traversalRes = await rpc('tools/call', {
+      name: 'vaultscope_check_tier_compatibility',
+      arguments: { slug: '..' },
+    });
+    expect(traversalRes.result?.isError).toBe(true);
+
     const badUrlRes = await fetch(`${mcpBaseUrl}/%E0%A4%A`);
     expect(badUrlRes.status).toBe(400);
+
+    // Oversized Content-Length receives 413 JSON-RPC response before socket teardown
+    const oversizedStatus = await new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const target = new URL(mcpBaseUrl);
+      const req = httpRequest(
+        {
+          hostname: target.hostname,
+          port: Number(target.port),
+          path: '/mcp',
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': '1048577',
+          },
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c) => chunks.push(Buffer.from(c)));
+          res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') }));
+        },
+      );
+      req.on('error', reject);
+      req.end('{}');
+    });
+    expect(oversizedStatus.status).toBe(413);
+    expect(oversizedStatus.body).toContain('Payload too large');
+  });
+
+  it('aborts upstream fetch when declared Content-Length exceeds response cap', async () => {
+    const { VaultScopeApiClient } = await import('./client.js');
+    let aborted = false;
+    const mockFetch: typeof fetch = (_input, init) => {
+      init?.signal?.addEventListener('abort', () => {
+        aborted = true;
+      });
+      return Promise.resolve(
+        new Response('ok', {
+          status: 200,
+          headers: { 'content-length': String(3 * 1024 * 1024) },
+        }),
+      );
+    };
+    const testClient = new VaultScopeApiClient({
+      baseUrl: 'https://api.vaultscope.de/api',
+      fetchImpl: mockFetch,
+    });
+    await expect(testClient.listCatalog()).rejects.toThrow(/exceeded size limit/i);
+    expect(aborted).toBe(true);
   });
 });

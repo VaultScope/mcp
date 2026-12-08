@@ -2,4 +2,7 @@ node_modules
 dist
 .git
 *.log
+.env
+.env.*
+!.env.example
 src/**/*.test.ts
