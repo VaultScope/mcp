@@ -41,6 +41,10 @@ function mockFetch(seen: Seen[]): typeof fetch {
         return json(200, { id: SERVICE_ID, name: 'srv', status: 'active', root_password: 'hunter2' });
       case `POST /api/storefront/services/${SERVICE_ID}/stop`:
         return json(200, { ok: true });
+      case `POST /api/storefront/services/${SERVICE_ID}/reinstall`:
+        return json(200, { ok: true, job_id: 'j1' });
+      case 'POST /api/storefront/dedicated/products/22222222-2222-4222-8222-222222222222/quote':
+        return json(200, { total_recurring: '99.00' });
       case 'POST /api/storefront/tickets':
         return json(403, { error: 'This API key does not have the permission required for this request.' });
       default:
@@ -125,6 +129,31 @@ describe('expanded MCP tools', () => {
     );
     expect(placeholder.isError).toBe(true);
     expect(seen).toHaveLength(1);
+
+    const reinstall = parse(await client.callTool({ name: 'vaultscope_reinstall_service', arguments: { service_id: SERVICE_ID, os: 'debian-12' } }));
+    expect(reinstall.isError).toBe(true);
+    expect(seen).toHaveLength(1);
+    const reinstalled = parse(
+      await client.callTool({ name: 'vaultscope_reinstall_service', arguments: { service_id: SERVICE_ID, os: 'debian-12', confirm: true } }),
+    );
+    expect(reinstalled.isError).toBe(false);
+    expect(seen[1]).toMatchObject({ path: `/api/storefront/services/${SERVICE_ID}/reinstall`, body: { os: 'debian-12' } });
+  });
+
+  it('prices dedicated configurations with the caller key', async () => {
+    const seen: Seen[] = [];
+    const client = await connect(seen, 'vs_live_x');
+    const res = parse(
+      await client.callTool({
+        name: 'vaultscope_quote_dedicated',
+        arguments: { product_id: '22222222-2222-4222-8222-222222222222', billing_cycle: 'monthly', config_options: { ram: 2 } },
+      }),
+    );
+    expect(res.isError).toBe(false);
+    expect(seen[0]).toMatchObject({
+      path: '/api/storefront/dedicated/products/22222222-2222-4222-8222-222222222222/quote',
+      body: { billing_cycle: 'monthly', config_options: { ram: 2 } },
+    });
   });
 
   it('strips secrets from service details and explains permission errors', async () => {

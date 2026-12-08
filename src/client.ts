@@ -205,6 +205,18 @@ export class VaultScopeApiClient {
     );
   }
 
+  async reinstallService(serviceId: string, os: string, token: string): Promise<Json> {
+    return this.request<Json>('POST', `/storefront/services/${uuid(serviceId, 'service_id')}/reinstall`, token, { os });
+  }
+
+  async quoteDedicated(
+    productId: string,
+    token: string,
+    body: { billing_cycle?: string; config_options?: Record<string, number> },
+  ): Promise<Json> {
+    return this.request<Json>('POST', `/storefront/dedicated/products/${uuid(productId, 'product_id')}/quote`, token, body);
+  }
+
   // ── OCD ────────────────────────────────────────────────────────────────
 
   async listMyOcdDomains(bearerToken: string, serviceId?: string): Promise<Json> {

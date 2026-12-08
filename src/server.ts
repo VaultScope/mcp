@@ -23,12 +23,14 @@ export const TOOL_NAMES = [
   'vaultscope_check_tier_compatibility',
   'vaultscope_get_platform_info',
   'vaultscope_get_dedicated_options',
+  'vaultscope_quote_dedicated',
   'vaultscope_whoami',
   'vaultscope_recent_activity',
   'vaultscope_list_services',
   'vaultscope_get_service',
   'vaultscope_service_power',
   'vaultscope_cancel_service',
+  'vaultscope_reinstall_service',
   'vaultscope_my_ocd_instances',
   'vaultscope_manage_ocd_power',
   'vaultscope_get_ocd_logs',
@@ -46,6 +48,19 @@ export const TOOL_NAMES = [
   'vaultscope_get_ticket',
   'vaultscope_create_ticket',
   'vaultscope_reply_ticket',
+] as const;
+
+/** Mirrors the API's reinstall allowlist (routes/storefront/services.rs). */
+const REINSTALL_IMAGES = [
+  'ubuntu-22.04',
+  'ubuntu-24.04',
+  'debian-11',
+  'debian-12',
+  'centos-stream-9',
+  'almalinux-9',
+  'rockylinux-9',
+  'fedora-39',
+  'fedora-40',
 ] as const;
 
 const uuidField = (what: string) => z.string().regex(UUID_REGEX, `${what} must be a valid UUID`);
@@ -134,11 +149,12 @@ export function createVaultScopeMcpServer({ client, getBearerToken }: CreateServ
     { name: 'vaultscope-mcp', version: '1.1.0' },
     {
       instructions: [
-        'VaultScope MCP: catalog, OCD container apps, dedicated servers, SFTP storage, billing and support.',
+        'VaultScope MCP covers every product line: OCD container apps, cloud/VPS servers, dedicated servers and SFTP storage, plus orders, billing and support.',
+        'Generic tools (list_services, get_service, service_power, reinstall_service, cancel_service, order_product) work for every service type; tools named *_ocd_* only apply to OCD container apps.',
         'Public tools (products, app search, tier checks, platform info) need no authentication.',
         'Account tools need Authorization: Bearer <VaultScope API key>. Call vaultscope_whoami first to see the key’s permissions and only offer actions it allows.',
         'Ordering never charges a card: paid orders return a checkout_url for the user to open; free/trial orders provision immediately.',
-        'Tools that interrupt or change things (cancel_service, service_power stop/kill, update_ocd_env) need confirm: true. Ask the user before setting it.',
+        'Tools that interrupt or change things (cancel_service, service_power stop/kill, reinstall_service, update_ocd_env) need confirm: true. Ask the user before setting it.',
       ].join(' '),
     },
   );
@@ -325,6 +341,26 @@ export function createVaultScopeMcpServer({ client, getBearerToken }: CreateServ
     },
   );
 
+  server.registerTool(
+    'vaultscope_quote_dedicated',
+    {
+      title: 'Price a Dedicated Server Configuration',
+      description:
+        'Get the exact price (setup, recurring, tax) for a dedicated server with chosen options before ordering. Use the option ids from vaultscope_get_dedicated_options. Needs orders:create.',
+      inputSchema: {
+        product_id: uuidField('product_id'),
+        billing_cycle: z.string().max(20).optional().describe('e.g. "monthly"; default is the product default.'),
+        config_options: z
+          .record(z.string().max(64), z.number().int().min(0))
+          .optional()
+          .describe('Option id → chosen value id, from vaultscope_get_dedicated_options.'),
+      },
+      annotations: { ...RO, openWorldHint: true },
+    },
+    async ({ product_id, billing_cycle, config_options }) =>
+      run((token) => client.quoteDedicated(product_id, token, { billing_cycle, config_options })),
+  );
+
   // ── 2. Account ────────────────────────────────────────────────────────
 
   server.registerTool(
@@ -432,6 +468,25 @@ export function createVaultScopeMcpServer({ client, getBearerToken }: CreateServ
         return CONFIRM_REQUIRED('cancelling ends the service and deletes its data after the paid period');
       }
       return run((token) => client.setServiceCancellation(service_id, action === 'cancel', token));
+    },
+  );
+
+  server.registerTool(
+    'vaultscope_reinstall_service',
+    {
+      title: 'Reinstall a Server OS',
+      description:
+        'Wipe a VPS or dedicated server and reinstall it with a fresh operating system. All data on its disks is lost. Not for OCD apps or storage. Needs services:manage.',
+      inputSchema: {
+        service_id: uuidField('service_id'),
+        os: z.enum(REINSTALL_IMAGES).describe('Operating system image.'),
+        confirm: z.boolean().optional().describe('Must be true: reinstalling erases all data.'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    },
+    async ({ service_id, os, confirm }) => {
+      if (confirm !== true) return CONFIRM_REQUIRED('reinstalling erases every file on the server');
+      return run((token) => client.reinstallService(service_id, os, token));
     },
   );
 
