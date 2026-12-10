@@ -91,7 +91,7 @@ const PLATFORM_DOCS: Record<PlatformTopic, Record<string, unknown>> = {
   },
   compliance: {
     licensing: 'SPDX-enforced catalog compliance: OSI-permissive/copyleft apps allowed on Managed Cloud with upstream source links; SSPL/BSL/Sustainable-Use restricted apps export cleanly to BYO VPS.',
-    nodvard_deck: 'VaultScope holds a direct maintainer commercial license for PolyForm-Noncommercial-1.0.0 Nodvard Deck.',
+    nodvard_deck: 'Nodvard Deck is licensed under PolyForm-Noncommercial-1.0.0; VaultScope hosts it with written permission from Nodvard, including for business customers.',
     jurisdiction: 'German engineering & European infrastructure (GDPR / EU VAT ready).',
   },
 };
