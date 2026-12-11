@@ -271,6 +271,12 @@ export class VaultScopeApiClient {
 
   // ── Orders ─────────────────────────────────────────────────────────────
 
+  async checkCoupon(token: string, body: Json): Promise<Json> {
+    if (typeof body.product_id !== 'string') throw new VaultScopeApiError(400, 'product_id is required');
+    uuid(body.product_id, 'product_id');
+    return this.request<Json>('POST', '/storefront/orders/coupon-preview', token, body);
+  }
+
   async placeOrder(token: string, body: Json): Promise<Json> {
     if (typeof body.product_id !== 'string') throw new VaultScopeApiError(400, 'product_id is required');
     uuid(body.product_id, 'product_id');

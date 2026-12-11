@@ -42,6 +42,7 @@ export const TOOL_NAMES = [
   'vaultscope_verify_ocd_domain',
   'vaultscope_order_ocd_app',
   'vaultscope_order_product',
+  'vaultscope_check_coupon',
   'vaultscope_list_invoices',
   'vaultscope_billing_overview',
   'vaultscope_list_tickets',
@@ -739,6 +740,23 @@ export function createVaultScopeMcpServer({ client, getBearerToken }: CreateServ
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     },
     async (args) => run((token) => client.placeOrder(token, args as Json)),
+  );
+
+  server.registerTool(
+    'vaultscope_check_coupon',
+    {
+      title: 'Check a Discount Code',
+      description:
+        'Check a discount code for a product before ordering and show the price with it: discount, total net/gross, and how long the discount lasts (first payment, first N payments, or every payment). Reserves nothing; pass the same code as promo_code when ordering. Needs orders:create or orders:ocd.',
+      inputSchema: {
+        product_id: uuidField('product_id'),
+        promo_code: z.string().min(1).max(64),
+        billing_cycle: z.string().max(20).optional(),
+        config_options: z.record(z.string().max(80), z.number().int().min(0)).optional(),
+      },
+      annotations: RO,
+    },
+    async (args) => run((token) => client.checkCoupon(token, args as Json)),
   );
 
   // ── 6. Billing ────────────────────────────────────────────────────────
