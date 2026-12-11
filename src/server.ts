@@ -368,7 +368,7 @@ export function createVaultScopeMcpServer({ client, getBearerToken }: CreateServ
     {
       title: 'Show API Key Permissions',
       description:
-        'Show the calling API key: name, granted permissions (expanded), channels and expiry. Call this first to learn which account tools are allowed.',
+        'Show the calling API key: name, granted permissions (expanded), types (where the key may be used: "api", "mcp" or both), via (how this call arrived, here "mcp") and expiry. Call this first to learn which account tools are allowed.',
       inputSchema: {},
       annotations: RO,
     },
